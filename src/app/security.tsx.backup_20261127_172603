@@ -1,0 +1,321 @@
+import React from 'react';
+
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+  StatusBar,
+  Alert,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+
+type SecurityRowProps = {
+  icon: keyof typeof Ionicons.glyphMap;
+  title: string;
+  description: string;
+  onPress: () => void;
+};
+
+function SecurityRow({
+  icon,
+  title,
+  description,
+  onPress,
+}: SecurityRowProps) {
+  return (
+    <TouchableOpacity
+      style={styles.row}
+      onPress={onPress}
+      activeOpacity={0.7}
+    >
+      <View style={styles.iconContainer}>
+        <Ionicons name={icon} size={21} color="#222222" />
+      </View>
+
+      <View style={styles.rowContent}>
+        <Text style={styles.rowTitle}>{title}</Text>
+        <Text style={styles.rowDescription}>{description}</Text>
+      </View>
+
+      <Ionicons
+        name="chevron-forward"
+        size={19}
+        color="#A0A0A0"
+      />
+    </TouchableOpacity>
+  );
+}
+
+export default function SecurityScreen() {
+  const router = useRouter();
+
+  const showComingSoon = (title: string) => {
+    Alert.alert(
+      title,
+      'This security feature will be available soon.'
+    );
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
+          <Ionicons name="arrow-back" size={24} color="#111111" />
+        </TouchableOpacity>
+
+        <Text style={styles.headerTitle}>Security</Text>
+
+        <View style={styles.headerRight} />
+      </View>
+
+      <ScrollView showsVerticalScrollIndicator={false}>
+        <View style={styles.intro}>
+          <View style={styles.securityIcon}>
+            <Ionicons
+              name="shield-checkmark-outline"
+              size={32}
+              color="#EC4899"
+            />
+          </View>
+
+          <Text style={styles.introTitle}>
+            Protect your account
+          </Text>
+
+          <Text style={styles.introDescription}>
+            Manage your security preferences and keep your
+            VYNIX account protected.
+          </Text>
+        </View>
+
+        <Text style={styles.sectionTitle}>
+          ACCOUNT SECURITY
+        </Text>
+
+        <SecurityRow
+          icon="key-outline"
+          title="Change Password"
+          description="Update your account password"
+          onPress={() => showComingSoon('Change Password')}
+        />
+
+        <SecurityRow
+          icon="phone-portrait-outline"
+          title="Two-Factor Authentication"
+          description="Add an extra layer of account protection"
+          onPress={() =>
+            showComingSoon('Two-Factor Authentication')
+          }
+        />
+
+        <SecurityRow
+          icon="mail-outline"
+          title="Email Verification"
+          description="Manage your verified email address"
+          onPress={() => showComingSoon('Email Verification')}
+        />
+
+        <SecurityRow
+          icon="call-outline"
+          title="Phone Verification"
+          description="Manage your verified phone number"
+          onPress={() => showComingSoon('Phone Verification')}
+        />
+
+        <View style={styles.divider} />
+
+        <Text style={styles.sectionTitle}>
+          LOGIN & DEVICES
+        </Text>
+
+        <SecurityRow
+          icon="phone-portrait-outline"
+          title="Your Devices"
+          description="Review devices connected to your account"
+          onPress={() => showComingSoon('Your Devices')}
+        />
+
+        <SecurityRow
+          icon="time-outline"
+          title="Login Activity"
+          description="Review recent account login activity"
+          onPress={() => showComingSoon('Login Activity')}
+        />
+
+        <SecurityRow
+          icon="log-out-outline"
+          title="Manage Sessions"
+          description="Manage active account sessions"
+          onPress={() => showComingSoon('Manage Sessions')}
+        />
+
+        <View style={styles.divider} />
+
+        <Text style={styles.sectionTitle}>
+          ACCOUNT PROTECTION
+        </Text>
+
+        <SecurityRow
+          icon="alert-circle-outline"
+          title="Security Alerts"
+          description="Learn about important account security events"
+          onPress={() => showComingSoon('Security Alerts')}
+        />
+
+        <SecurityRow
+          icon="help-circle-outline"
+          title="Report a Security Problem"
+          description="Get help with suspicious account activity"
+          onPress={() => showComingSoon('Security Support')}
+        />
+
+        <View style={styles.notice}>
+          <Ionicons
+            name="information-circle-outline"
+            size={20}
+            color="#777777"
+          />
+
+          <Text style={styles.noticeText}>
+            Security controls and account activity features
+            will become available as VYNIX authentication
+            services are integrated.
+          </Text>
+        </View>
+
+        <Text style={styles.version}>
+          VYNIX Security
+        </Text>
+
+        <View style={{ height: 35 }} />
+      </ScrollView>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+  header: {
+    height: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 18,
+    justifyContent: 'space-between',
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+  backButton: {
+    width: 35,
+    justifyContent: 'center',
+  },
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111111',
+  },
+  headerRight: {
+    width: 35,
+  },
+  intro: {
+    alignItems: 'center',
+    paddingHorizontal: 30,
+    paddingTop: 32,
+    paddingBottom: 25,
+  },
+  securityIcon: {
+    width: 66,
+    height: 66,
+    borderRadius: 33,
+    backgroundColor: '#FCE7F3',
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginBottom: 16,
+  },
+  introTitle: {
+    fontSize: 20,
+    fontWeight: '700',
+    color: '#111111',
+  },
+  introDescription: {
+    fontSize: 13,
+    color: '#777777',
+    textAlign: 'center',
+    lineHeight: 20,
+    marginTop: 8,
+  },
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#888888',
+    letterSpacing: 0.7,
+    marginHorizontal: 20,
+    marginTop: 22,
+    marginBottom: 8,
+  },
+  row: {
+    minHeight: 76,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+  },
+  iconContainer: {
+    width: 36,
+    alignItems: 'flex-start',
+    justifyContent: 'center',
+  },
+  rowContent: {
+    flex: 1,
+    marginLeft: 8,
+    marginRight: 10,
+  },
+  rowTitle: {
+    fontSize: 15,
+    fontWeight: '600',
+    color: '#171717',
+  },
+  rowDescription: {
+    fontSize: 12,
+    color: '#888888',
+    marginTop: 5,
+    lineHeight: 17,
+  },
+  divider: {
+    height: 1,
+    backgroundColor: '#EEEEEE',
+    marginTop: 12,
+  },
+  notice: {
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    backgroundColor: '#F8F8F8',
+    marginHorizontal: 20,
+    marginTop: 28,
+    padding: 15,
+    borderRadius: 10,
+  },
+  noticeText: {
+    flex: 1,
+    fontSize: 12,
+    color: '#777777',
+    lineHeight: 19,
+    marginLeft: 10,
+  },
+  version: {
+    textAlign: 'center',
+    color: '#999999',
+    fontSize: 11,
+    marginTop: 22,
+  },
+});

@@ -1,0 +1,1455 @@
+import React, { useState } from 'react';
+import * as DocumentPicker from 'expo-document-picker';
+import {
+  View,
+  Text,
+  ScrollView,
+  TouchableOpacity,
+  TextInput,
+  StyleSheet,
+  StatusBar,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+} from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
+import { useRouter } from 'expo-router';
+
+type AccountType = 'Individual' | 'Business' | 'Organization';
+
+export default function VerificationScreen() {
+  const router = useRouter();
+
+  const [accountType, setAccountType] =
+    useState<AccountType>('Individual');
+
+  const [fullName, setFullName] = useState('');
+  const [username, setUsername] = useState('');
+  const [email, setEmail] = useState('');
+  const [phone, setPhone] = useState('');
+  const [identityNumber, setIdentityNumber] = useState('');
+  const [businessName, setBusinessName] = useState('');
+  const [businessWebsite, setBusinessWebsite] = useState('');
+  const [articleOne, setArticleOne] = useState('');
+  const [articleTwo, setArticleTwo] = useState('');
+  const [articleThree, setArticleThree] = useState('');
+  const [selectedDocuments, setSelectedDocuments] = useState<
+  DocumentPicker.DocumentPickerAsset[]
+>([]);
+const [showApplicationReview, setShowApplicationReview] = useState(false);
+  const [requirements, setRequirements] = useState([
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+    false,
+  ]);
+const requirementItems = [
+  {
+    title: 'Authentic identity',
+    description:
+      'My account represents a real individual, legally registered business or genuine organisation, and the information provided is accurate.',
+  },
+  {
+    title: 'Unique account',
+    description:
+      'My account is the authentic presence of the person or organisation represented. It does not impersonate another person or organisation.',
+  },
+  {
+    title: 'Active account',
+    description:
+      'I have logged into and actively used my VYNIX account within the last six months.',
+  },
+  {
+    title: 'Complete public profile',
+    description:
+      'My account is public and has a profile photo, display name, biography and at least one public post.',
+  },
+  {
+    title: 'Notability and public recognition',
+    description:
+      'I can provide at least two credible, independent media publications that establish public recognition of the person or organisation.',
+  },
+  {
+    title: 'Good standing',
+    description:
+      'My account follows VYNIX Community Guidelines and Terms of Service.',
+  },
+  {
+    title: 'Account security',
+    description:
+      'My email address is verified and two-step verification is enabled to protect my account.',
+  },
+];
+
+  const toggleRequirement = (index: number) => {
+    setRequirements((previous) =>
+      previous.map((value, i) =>
+        i === index ? !value : value,
+      ),
+    );
+  };
+const pickDocuments = async () => {
+  try {
+    const result = await DocumentPicker.getDocumentAsync({
+      type: ['application/pdf', 'image/*'],
+      multiple: true,
+      copyToCacheDirectory: true,
+    });
+
+    if (result.canceled || !result.assets?.length) {
+      return;
+    }
+
+    const newDocuments = result.assets.filter(
+      (asset) =>
+        !selectedDocuments.some(
+          (document) => document.uri === asset.uri,
+        ),
+    );
+
+    if (newDocuments.length < result.assets.length) {
+      Alert.alert(
+        'Duplicate documents',
+        'Some selected documents were already attached. They have not been added again.',
+      );
+    }
+
+    if (newDocuments.length > 0) {
+      setSelectedDocuments((previous) => [
+        ...previous,
+        ...newDocuments,
+      ]);
+    }
+  } catch {
+    Alert.alert(
+      'Document selection failed',
+      'We could not open your documents. Please try again.',
+    );
+  }
+};
+ 
+
+  const submitApplication = () => {
+    if (!fullName.trim()) {
+      Alert.alert('Required information', 'Enter your full legal name.');
+      return;
+    }
+
+    if (!username.trim()) {
+      Alert.alert('Required information', 'Enter your VYNIX username.');
+      return;
+    }
+
+    if (!email.trim()) {
+      Alert.alert('Required information', 'Enter your email address.');
+      return;
+    }
+
+    if (!phone.trim()) {
+      Alert.alert('Required information', 'Enter your phone number.');
+      return;
+    }
+const phoneDigits = phone.replace(/\D/g, '');
+
+if (phoneDigits.length < 8 || phoneDigits.length > 15) {
+  Alert.alert(
+    'Invalid phone number',
+    'Enter a valid phone number, including the country code where possible.',
+  );
+  return;
+}
+
+if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+  Alert.alert('Invalid email', 'Enter a valid email address.');
+  return;
+}
+
+if (accountType !== 'Individual') {
+  if (!businessName.trim()) {
+    Alert.alert('Required information', 'Enter your registered business or organisation name.');
+    return;
+  }
+
+  if (!identityNumber.trim()) {
+    Alert.alert('Required information', 'Enter your registration number.');
+    return;
+  }
+
+  if (!businessWebsite.trim()) {
+    Alert.alert('Required information', 'Enter your official website.');
+    return;
+  }
+}
+if (
+  accountType !== 'Individual' &&
+  !/^https?:\/\/\S+\.\S+/i.test(businessWebsite.trim())
+) {
+  Alert.alert(
+    'Invalid website',
+    'Enter a valid website address starting with https:// or http://.',
+  );
+  return;
+}
+
+if (accountType === 'Individual' && !identityNumber.trim()) {
+  Alert.alert('Required information', 'Enter your ID or passport reference.');
+  return;
+}
+
+if (selectedDocuments.length === 0) {
+  Alert.alert(
+    'Identity documents required',
+    accountType === 'Individual'
+      ? 'Please attach your National ID or passport.'
+      : accountType === 'Business'
+        ? 'Please attach your business registration certificate.'
+        : 'Please attach your organisation registration documents.',
+  );
+  return;
+}
+
+    if (requirements.some((item) => !item)) {
+      Alert.alert(
+        'Eligibility checklist',
+        'Please review and confirm every requirement before continuing.',
+      );
+      return;
+    }
+const isValidMediaLink = (value: string) =>
+  /^https?:\/\/\S+\.\S+/i.test(value.trim());
+
+if (!articleOne.trim() || !articleTwo.trim()) {
+  Alert.alert(
+    'Media evidence required',
+    'Provide at least two links to independent news publications.',
+  );
+  return;
+}
+
+if (!isValidMediaLink(articleOne) || !isValidMediaLink(articleTwo)) {
+  Alert.alert(
+    'Invalid media links',
+    'Both media evidence links must be valid website URLs starting with https:// or http://.',
+  );
+  return;
+}
+
+if (articleThree.trim() && !isValidMediaLink(articleThree)) {
+  Alert.alert(
+    'Invalid media link',
+    'Your third media link must be a valid website URL.',
+  );
+  return;
+}
+  setShowApplicationReview(true);
+};
+  const SectionHeader = ({
+    title,
+    subtitle,
+  }: {
+    title: string;
+    subtitle?: string;
+  }) => (
+    <View style={styles.sectionHeader}>
+      <Text style={styles.sectionTitle}>{title}</Text>
+      {subtitle ? (
+        <Text style={styles.sectionSubtitle}>{subtitle}</Text>
+      ) : null}
+    </View>
+  );
+
+  const InputField = ({
+    label,
+    placeholder,
+    value,
+    onChangeText,
+    keyboardType,
+    multiline = false,
+  }: {
+    label: string;
+    placeholder: string;
+    value: string;
+    onChangeText: (text: string) => void;
+    keyboardType?: 'default' | 'email-address' | 'phone-pad' | 'url';
+    multiline?: boolean;
+  }) => (
+    <View style={styles.inputGroup}>
+      <Text style={styles.inputLabel}>{label}</Text>
+      <TextInput
+        style={[
+          styles.input,
+          multiline && styles.multilineInput,
+        ]}
+        placeholder={placeholder}
+        placeholderTextColor="#A0A0A0"
+        value={value}
+        onChangeText={onChangeText}
+        keyboardType={keyboardType || 'default'}
+        autoCapitalize="none"
+        multiline={multiline}
+      />
+    </View>
+  );
+
+  const RequirementRow = ({
+    title,
+    description,
+    checked,
+    onPress,
+  }: {
+    title: string;
+    description: string;
+    checked: boolean;
+    onPress: () => void;
+  }) => (
+    <TouchableOpacity
+      style={styles.requirementRow}
+      onPress={onPress}
+      activeOpacity={0.75}
+    >
+      <View
+        style={[
+          styles.checkbox,
+          checked && styles.checkboxActive,
+        ]}
+      >
+        {checked && (
+          <Ionicons name="checkmark" size={16} color="#FFFFFF" />
+        )}
+      </View>
+
+      <View style={styles.requirementText}>
+        <Text style={styles.requirementTitle}>{title}</Text>
+        <Text style={styles.requirementDescription}>
+          {description}
+        </Text>
+      </View>
+    </TouchableOpacity>
+  );
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="dark-content" />
+
+      {/* HEADER */}
+      <View style={styles.header}>
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={styles.backButton}
+        >
+          <Ionicons name="arrow-back" size={24} color="#111111" />
+        </TouchableOpacity>
+
+        <Text style={styles.headerTitle}>Verification</Text>
+
+        <View style={{ width: 35 }} />
+      </View>
+
+      <KeyboardAvoidingView
+        style={{ flex: 1 }}
+        behavior={Platform.OS === 'ios' ? 'padding' : undefined}
+      >
+        <ScrollView
+          showsVerticalScrollIndicator={false}
+          keyboardShouldPersistTaps="handled"
+          contentContainerStyle={styles.scrollContent}
+        >
+          {showApplicationReview ? (
+  <View style={{ padding: 20 }}>
+    <View style={{
+  backgroundColor: '#FFF8FB',
+  borderWidth: 1,
+  borderColor: '#F5D5E5',
+  borderRadius: 14,
+  padding: 16,
+  marginBottom: 20,
+}}>
+  <Text style={{
+    fontSize: 16,
+    fontWeight: '800',
+    color: '#111111',
+    marginBottom: 15,
+  }}>
+    Application readiness
+  </Text>
+
+  {[
+   {
+  label: 'Personal information',
+  value:
+    fullName.trim() &&
+    username.trim() &&
+    email.includes('@') &&
+    phone.replace(/\D/g, '').length >= 8 &&
+    phone.replace(/\D/g, '').length <= 15 &&
+    identityNumber.trim() &&
+    (accountType === 'Individual' ||
+      (businessName.trim() && businessWebsite.trim()))
+      ? 'Complete'
+      : 'Incomplete',
+  color:
+    fullName.trim() &&
+    username.trim() &&
+    email.includes('@') &&
+    phone.replace(/\D/g, '').length >= 8 &&
+    phone.replace(/\D/g, '').length <= 15 &&
+    identityNumber.trim() &&
+    (accountType === 'Individual' ||
+      (businessName.trim() && businessWebsite.trim()))
+      ? '#16A34A'
+      : '#DC2626',
+},
+    {
+      label: 'Eligibility requirements',
+      value: `${requirements.filter(Boolean).length}/${requirements.length} confirmed`,
+      color: requirements.every(Boolean) ? '#16A34A' : '#DC2626',
+    },
+    {
+      label: 'Supporting documents',
+      value: `${selectedDocuments.length} attached`,
+      color: selectedDocuments.length > 0 ? '#16A34A' : '#DC2626',
+    },
+    {
+      label: 'Payment',
+      value: 'Pending',
+      color: '#D97706',
+    },
+   {
+  label: 'Verification status',
+  value: 'Awaiting secure submission',
+  color: '#777777',
+},
+  ].map((item) => (
+    <View
+      key={item.label}
+      style={{
+        flexDirection: 'row',
+        justifyContent: 'space-between',
+        alignItems: 'center',
+        paddingVertical: 9,
+        borderBottomWidth: 1,
+        borderBottomColor: '#F0E5EB',
+      }}
+    >
+      <Text style={{ fontSize: 13, color: '#555555' }}>
+        {item.label}
+      </Text>
+
+      <Text style={{
+        fontSize: 12,
+        fontWeight: '700',
+        color: item.color,
+      }}>
+        {item.value}
+      </Text>
+    </View>
+  ))}
+</View>
+    <Text style={{ fontSize: 24, fontWeight: '800', color: '#111111' }}>
+      Review your application
+    </Text>
+
+    <Text style={{ fontSize: 13, color: '#777777', marginTop: 8, marginBottom: 22 }}>
+      Check your details and documents before proceeding.
+    </Text>
+
+    <View style={{
+      backgroundColor: '#FFFFFF',
+      borderWidth: 1,
+      borderColor: '#EEEEEE',
+      borderRadius: 14,
+      padding: 16,
+      gap: 13,
+    }}>
+      <View style={{ height: 1, backgroundColor: '#EEEEEE' }} />
+
+<Text style={{ fontSize: 15, fontWeight: '800', color: '#111111' }}>
+  Eligibility confirmation
+</Text>
+
+{requirementItems.map((item, index) => (
+  <View
+    key={item.title}
+    style={{
+      flexDirection: 'row',
+      alignItems: 'center',
+      gap: 10,
+    }}
+  >
+    <Ionicons
+      name={requirements[index] ? 'checkmark-circle' : 'close-circle'}
+      size={19}
+      color={requirements[index] ? '#16A34A' : '#DC2626'}
+    />
+
+    <Text style={{ flex: 1, fontSize: 13, color: '#555555' }}>
+      {item.title}
+    </Text>
+
+    <Text style={{
+      fontSize: 11,
+      fontWeight: '700',
+      color: requirements[index] ? '#16A34A' : '#DC2626',
+    }}>
+      {requirements[index] ? 'CONFIRMED' : 'NOT CONFIRMED'}
+    </Text>
+  </View>
+))}
+      <Text style={{ fontSize: 15, fontWeight: '800', color: '#111111' }}>
+        Applicant information
+      </Text>
+
+      <Text style={{ color: '#555555' }}>Account type: {accountType}</Text>
+      <Text style={{ color: '#555555' }}>Full name: {fullName}</Text>
+      <Text style={{ color: '#555555' }}>Username: {username}</Text>
+     <Text style={{ color: '#555555' }}>
+  Email: {email.includes('@')
+    ? `${email.charAt(0)}•••••${email.slice(email.indexOf('@'))}`
+    : 'Not provided'}
+</Text>
+
+<Text style={{ color: '#555555' }}>
+  Phone: {phone.replace(/\d(?=\d{3})/g, '•')}
+</Text>
+
+      {accountType !== 'Individual' && (
+        <>
+          <Text style={{ color: '#555555' }}>Business/organisation: {businessName}</Text>
+          <Text style={{ color: '#555555' }}>Website: {businessWebsite}</Text>
+        </>
+      )}
+
+      <View style={{ height: 1, backgroundColor: '#EEEEEE' }} />
+
+      <Text style={{ fontSize: 15, fontWeight: '800', color: '#111111' }}>
+        Supporting documents
+      </Text>
+
+<Text style={{
+  fontSize: 12,
+  color: '#888888',
+  marginTop: 6,
+  marginBottom: 10,
+}}>
+  Documents selected on this device. Secure upload will be available when VYNIX verification services are connected.
+</Text>
+
+      {selectedDocuments.map((document, index) => (
+        <Text key={`${document.name}-${index}`} style={{ color: '#555555' }}>
+          {index + 1}. {document.name}
+        </Text>
+      ))}
+    </View>
+
+    <View style={{
+      backgroundColor: '#FFF5FA',
+      borderRadius: 12,
+      padding: 16,
+      marginTop: 18,
+    }}>
+      <Text style={{ fontSize: 15, fontWeight: '800', color: '#222222' }}>
+        Verification subscription
+      </Text>
+      <Text style={{ fontSize: 22, fontWeight: '800', color: '#EC4899', marginTop: 7 }}>
+        KSh 499
+      </Text>
+      <Text style={{ fontSize: 12, color: '#777777', marginTop: 4, lineHeight: 18 }}>
+  Proposed price for 30 days of verification after approval. Payment is not available yet.
+</Text>
+    </View>
+
+    <TouchableOpacity
+      style={styles.submitButton}
+      activeOpacity={0.85}
+      onPress={() => setShowApplicationReview(false)}
+    >
+      <Text style={styles.submitButtonText}>Back to Edit</Text>
+      <Ionicons name="create-outline" size={19} color="#FFFFFF" />
+    </TouchableOpacity>
+<TouchableOpacity
+  style={{
+    backgroundColor: '#FFFFFF',
+    borderWidth: 1,
+    borderColor: '#EC4899',
+    borderRadius: 12,
+    minHeight: 54,
+    paddingHorizontal: 18,
+    alignItems: 'center',
+    justifyContent: 'center',
+    marginTop: 12,
+  }}
+  activeOpacity={0.8}
+  onPress={() =>
+    Alert.alert(
+      'Verification services coming soon',
+      'Your application details are ready for review. Secure submission and payment will become available when VYNIX verification services are connected.',
+    )
+  }
+>
+  <Text style={{
+    color: '#EC4899',
+    fontSize: 14,
+    fontWeight: '700',
+  }}>
+    Confirm Review
+  </Text>
+</TouchableOpacity>
+    <Text style={{
+      textAlign: 'center',
+      color: '#888888',
+      fontSize: 12,
+      marginTop: 14,
+      lineHeight: 19,
+    }}>
+      Secure document upload, payment and application submission will be enabled when VYNIX verification services are connected.
+    </Text>
+  </View>
+) : (
+<>
+          {/* HERO */}
+          <View style={styles.hero}>
+            <View style={styles.badgeCircle}>
+              <Ionicons
+                name="shield-checkmark"
+                size={43}
+                color="#EC4899"
+              />
+            </View>
+
+            <Text style={styles.heroTitle}>
+              Get VYNIX Verified
+            </Text>
+
+            <Text style={styles.heroDescription}>
+              Establish your authenticity. Build trust.
+              Let your audience know they are following
+              the real you.
+            </Text>
+
+            <View style={styles.priceCard}>
+              <View>
+                <Text style={styles.priceLabel}>
+                  MONTHLY SUBSCRIPTION
+                </Text>
+                <View style={styles.priceLine}>
+                  <Text style={styles.price}>KSh 499</Text>
+                  <Text style={styles.pricePeriod}>/ month</Text>
+                </View>
+              </View>
+
+              <View style={styles.priceIcon}>
+                <Ionicons
+                  name="checkmark-circle"
+                  size={25}
+                  color="#EC4899"
+                />
+              </View>
+            </View>
+
+            <Text style={styles.renewalText}>
+              30 days of verification after approval and confirmed payment.
+            </Text>
+          </View>
+
+          {/* ELIGIBILITY */}
+          <SectionHeader
+            title="ELIGIBILITY REQUIREMENTS"
+            subtitle="Review each requirement before applying."
+          />
+
+          <View style={styles.requirementsCard}>
+            {requirementItems.map((item, index) => (
+              <RequirementRow
+                key={item.title}
+                title={item.title}
+                description={item.description}
+                checked={requirements[index]}
+                onPress={() => toggleRequirement(index)}
+              />
+            ))}
+          </View>
+
+          <Text style={styles.helperText}>
+            Selecting a requirement confirms that you believe
+            your account meets it. VYNIX will independently
+            review the evidence before making a decision.
+          </Text>
+
+          {/* ACCOUNT TYPE */}
+          <SectionHeader
+            title="ACCOUNT TYPE"
+            subtitle="Choose the identity you want verified."
+          />
+
+          <View style={styles.accountTypeContainer}>
+            {(['Individual', 'Business', 'Organization'] as AccountType[]).map(
+              (type) => (
+                <TouchableOpacity
+                  key={type}
+                  style={[
+                    styles.accountTypeButton,
+                    accountType === type &&
+                      styles.accountTypeButtonActive,
+                  ]}
+                  onPress={() => setAccountType(type)}
+                >
+                  <Text
+                    style={[
+                      styles.accountTypeText,
+                      accountType === type &&
+                        styles.accountTypeTextActive,
+                    ]}
+                  >
+                    {type}
+                  </Text>
+                </TouchableOpacity>
+              ),
+            )}
+          </View>
+
+          {/* PERSONAL INFORMATION */}
+          <SectionHeader
+            title="IDENTITY INFORMATION"
+            subtitle="Enter accurate details matching your official records."
+          />
+
+          <View style={styles.formCard}>
+            <InputField
+              label={
+                accountType === 'Individual'
+                  ? 'Full legal name'
+                  : 'Legal representative name'
+              }
+              placeholder="Enter full legal name"
+              value={fullName}
+              onChangeText={setFullName}
+            />
+
+            <InputField
+              label="VYNIX username"
+              placeholder="@username"
+              value={username}
+              onChangeText={setUsername}
+            />
+
+            <InputField
+              label="Email address"
+              placeholder="name@example.com"
+              value={email}
+              onChangeText={setEmail}
+              keyboardType="email-address"
+            />
+
+            <InputField
+              label="Phone number"
+              placeholder="+254 7XX XXX XXX"
+              value={phone}
+              onChangeText={setPhone}
+              keyboardType="phone-pad"
+            />
+
+            {accountType === 'Individual' ? (
+              <InputField
+                label="National ID / Passport reference"
+                placeholder="Enter document reference"
+                value={identityNumber}
+                onChangeText={setIdentityNumber}
+              />
+            ) : (
+              <>
+                <InputField
+                  label="Registered business / organisation name"
+                  placeholder="Official registered name"
+                  value={businessName}
+                  onChangeText={setBusinessName}
+                />
+
+                <InputField
+                  label="Official website"
+                  placeholder="https://www.example.com"
+                  value={businessWebsite}
+                  onChangeText={setBusinessWebsite}
+                  keyboardType="url"
+                />
+
+                <InputField
+                  label="Registration number"
+                  placeholder="Official registration reference"
+                  value={identityNumber}
+                  onChangeText={setIdentityNumber}
+                />
+              </>
+            )}
+          </View>
+
+          {/* MEDIA EVIDENCE */}
+          <SectionHeader
+            title="MEDIA RECOGNITION"
+            subtitle="Provide independent publications that establish notability."
+          />
+
+          <View style={styles.formCard}>
+            <View style={styles.mediaInfo}>
+              <Ionicons
+                name="newspaper-outline"
+                size={24}
+                color="#EC4899"
+              />
+
+              <View style={{ flex: 1 }}>
+                <Text style={styles.mediaInfoTitle}>
+                  Independent media coverage
+                </Text>
+                <Text style={styles.mediaInfoDescription}>
+                  Submit links to credible news articles
+                  specifically covering you or your organisation.
+                </Text>
+              </View>
+            </View>
+
+            <InputField
+              label="Publication link 1"
+              placeholder="https://news-publication.com/article"
+              value={articleOne}
+              onChangeText={setArticleOne}
+              keyboardType="url"
+            />
+
+            <InputField
+              label="Publication link 2"
+              placeholder="https://news-publication.com/article"
+              value={articleTwo}
+              onChangeText={setArticleTwo}
+              keyboardType="url"
+            />
+
+            <InputField
+              label="Publication link 3 (optional)"
+              placeholder="Additional independent coverage"
+              value={articleThree}
+              onChangeText={setArticleThree}
+              keyboardType="url"
+            />
+
+            <Text style={styles.mediaWarning}>
+              Sponsored articles, paid promotions, press releases
+              and ordinary social media posts do not count as
+              independent news coverage.
+            </Text>
+          </View>
+
+          {/* DOCUMENTS */}
+          <SectionHeader
+            title="IDENTITY DOCUMENTS"
+            subtitle="Documents will be required during the verification review."
+          />
+
+    <TouchableOpacity
+  style={styles.documentCard}
+  activeOpacity={0.75}
+  onPress={pickDocuments}
+>
+            <Ionicons
+              name="document-attach-outline"
+              size={28}
+              color="#EC4899"
+            />
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.documentTitle}>
+                {accountType === 'Individual'
+                  ? 'Government-issued identification'
+                  : 'Official registration documents'}
+              </Text>
+
+              <Text style={styles.documentDescription}>
+                {accountType === 'Individual'
+                  ? 'National ID, passport or another accepted identity document.'
+                  : 'Business registration certificate or official proof of organisational identity.'}
+              </Text>
+            </View>
+
+            <Ionicons
+              name="chevron-forward"
+              size={19}
+              color="#999999"
+            />
+       </TouchableOpacity>
+
+{selectedDocuments.length > 0 && (
+  <View style={styles.selectedDocumentsContainer}>
+    {selectedDocuments.map((document, index) => (
+      <View
+        key={`${document.name}-${index}`}
+        style={styles.selectedDocumentRow}
+      >
+        <Ionicons
+          name="document-text-outline"
+          size={20}
+          color="#EC4899"
+        />
+
+        <Text style={styles.selectedDocumentName} numberOfLines={1}>
+          {document.name}
+        </Text>
+
+        <TouchableOpacity
+          onPress={() =>
+            setSelectedDocuments((previous) =>
+              previous.filter((_, i) => i !== index),
+            )
+          }
+        >
+          <Ionicons name="close-circle" size={21} color="#999999" />
+        </TouchableOpacity>
+      </View>
+    ))}
+  </View>
+)}
+         <Text style={styles.helperText}>
+  {accountType === 'Individual'
+    ? 'Attach a clear image or PDF of your National ID or passport. Ensure your name and document details are readable.'
+    : accountType === 'Business'
+      ? 'Attach your official business registration certificate. Ensure the business name and registration details are readable.'
+      : 'Attach your organisation registration certificate or official registration documents. Ensure all details are readable.'}
+  {'\n\n'}
+  Your documents will remain on this device in this preview. Secure upload and identity verification must be connected before applications go live.
+</Text>
+
+          {/* SUBSCRIPTION */}
+          <SectionHeader title="SUBSCRIPTION DETAILS" />
+
+          <View style={styles.subscriptionCard}>
+            <View style={styles.subscriptionRow}>
+              <Text style={styles.subscriptionLabel}>
+                Monthly verification
+              </Text>
+              <Text style={styles.subscriptionValue}>
+                KSh 499
+              </Text>
+            </View>
+
+            <View style={styles.subscriptionRow}>
+              <Text style={styles.subscriptionLabel}>
+                Subscription duration
+              </Text>
+              <Text style={styles.subscriptionValue}>
+                30 days
+              </Text>
+            </View>
+
+            <View style={styles.subscriptionRow}>
+              <Text style={styles.subscriptionLabel}>
+                Renewal
+              </Text>
+              <Text style={styles.subscriptionValue}>
+                KSh 499 / month
+              </Text>
+            </View>
+
+            <View style={styles.subscriptionDivider} />
+
+            <View style={styles.subscriptionRow}>
+              <Text style={styles.totalLabel}>
+                Monthly total
+              </Text>
+              <Text style={styles.totalPrice}>
+                KSh 499
+              </Text>
+            </View>
+          </View>
+
+          {/* IMPORTANT NOTICE */}
+          <View style={styles.noticeCard}>
+            <Ionicons
+              name="information-circle-outline"
+              size={22}
+              color="#EC4899"
+            />
+
+            <View style={{ flex: 1 }}>
+              <Text style={styles.noticeTitle}>
+                Verification is not guaranteed
+              </Text>
+
+              <Text style={styles.noticeDescription}>
+                Payment does not guarantee approval. Your
+                application must pass identity, authenticity,
+                uniqueness, activity, notability and policy
+                reviews. If approved, the badge remains active
+                for 30 days after confirmed payment.
+              </Text>
+            </View>
+          </View>
+
+          {/* SUBMIT */}
+          <TouchableOpacity
+            style={styles.submitButton}
+            onPress={submitApplication}
+            activeOpacity={0.85}
+          >
+           <Text style={styles.submitButtonText}>
+  Review Application
+</Text>
+            <Ionicons
+              name="arrow-forward"
+              size={20}
+              color="#FFFFFF"
+            />
+          </TouchableOpacity>
+
+          <Text style={styles.footerText}>
+            VYNIX Verification · Redefining the Digital World
+          </Text>
+
+         <View style={{ height: 35 }} />
+      </>
+    )}
+</ScrollView>
+      </KeyboardAvoidingView>
+    </View>
+  );
+}
+
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#FFFFFF',
+  },
+
+  header: {
+    height: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 18,
+    borderBottomWidth: 1,
+    borderBottomColor: '#EEEEEE',
+  },
+
+  backButton: {
+    width: 35,
+  },
+
+  headerTitle: {
+    fontSize: 18,
+    fontWeight: '700',
+    color: '#111111',
+  },
+
+  scrollContent: {
+    paddingBottom: 20,
+  },
+
+  hero: {
+    alignItems: 'center',
+    paddingHorizontal: 22,
+    paddingTop: 30,
+    paddingBottom: 15,
+  },
+
+  badgeCircle: {
+    width: 88,
+    height: 88,
+    borderRadius: 44,
+    backgroundColor: '#FFF0F7',
+    alignItems: 'center',
+    justifyContent: 'center',
+    borderWidth: 1,
+    borderColor: '#FAD1E5',
+  },
+
+  heroTitle: {
+    fontSize: 25,
+    fontWeight: '800',
+    color: '#111111',
+    marginTop: 17,
+  },
+
+  heroDescription: {
+    fontSize: 13,
+    color: '#777777',
+    textAlign: 'center',
+    lineHeight: 21,
+    marginTop: 9,
+    maxWidth: 310,
+  },
+
+  priceCard: {
+    width: '100%',
+    backgroundColor: '#FFF7FB',
+    borderWidth: 1,
+    borderColor: '#F8D6E8',
+    borderRadius: 14,
+    padding: 17,
+    marginTop: 24,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+  },
+
+  priceLabel: {
+    fontSize: 10,
+    fontWeight: '800',
+    color: '#999999',
+    letterSpacing: 1,
+  },
+
+  priceLine: {
+    flexDirection: 'row',
+    alignItems: 'baseline',
+    marginTop: 5,
+  },
+
+  price: {
+    fontSize: 26,
+    fontWeight: '800',
+    color: '#111111',
+  },
+
+  pricePeriod: {
+    fontSize: 13,
+    color: '#888888',
+    marginLeft: 5,
+  },
+
+  priceIcon: {
+    width: 42,
+    height: 42,
+    borderRadius: 21,
+    backgroundColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  renewalText: {
+    fontSize: 11,
+    color: '#888888',
+    marginTop: 10,
+  },
+
+  sectionHeader: {
+    marginTop: 26,
+    marginBottom: 12,
+    marginHorizontal: 20,
+  },
+
+  sectionTitle: {
+    fontSize: 12,
+    fontWeight: '800',
+    color: '#222222',
+    letterSpacing: 0.9,
+  },
+
+  sectionSubtitle: {
+    fontSize: 12,
+    color: '#888888',
+    marginTop: 5,
+    lineHeight: 18,
+  },
+
+  requirementsCard: {
+    marginHorizontal: 18,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+    borderRadius: 13,
+    backgroundColor: '#FFFFFF',
+    paddingHorizontal: 14,
+  },
+
+ requirementRow: {
+  flexDirection: 'row',
+  alignItems: 'flex-start',
+  paddingVertical: 17,
+  paddingHorizontal: 2,
+  borderBottomWidth: 1,
+  borderBottomColor: '#F2F2F2',
+},
+ checkbox: {
+  width: 22,
+  height: 22,
+  borderRadius: 6,
+  borderWidth: 1.5,
+  borderColor: '#BDBDBD',
+  alignItems: 'center',
+  justifyContent: 'center',
+  marginTop: 2,
+  flexShrink: 0,
+},
+  checkboxActive: {
+    backgroundColor: '#EC4899',
+    borderColor: '#EC4899',
+  },
+
+  requirementText: {
+    flex: 1,
+    marginLeft: 12,
+  },
+
+  requirementTitle: {
+  fontSize: 14,
+  fontWeight: '700',
+  color: '#171717',
+  lineHeight: 20,
+  marginBottom: 4,
+},
+
+ requirementDescription: {
+  fontSize: 12,
+  color: '#777777',
+  lineHeight: 19,
+  marginTop: 3,
+},
+
+ helperText: {
+  fontSize: 12,
+  color: '#888888',
+  lineHeight: 18,
+  marginHorizontal: 21,
+  marginTop: 10,
+},
+
+ accountTypeContainer: {
+  flexDirection: 'row',
+  marginHorizontal: 18,
+  backgroundColor: '#F4F4F4',
+  padding: 4,
+  borderRadius: 12,
+},
+
+ accountTypeButton: {
+  flex: 1,
+  height: 44,
+  borderRadius: 9,
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+
+ accountTypeButtonActive: {
+  backgroundColor: '#FFFFFF',
+  borderWidth: 1,
+  borderColor: '#EEEEEE',
+  elevation: 1,
+},
+
+ accountTypeText: {
+  fontSize: 12,
+  fontWeight: '600',
+  color: '#777777',
+},
+
+  accountTypeTextActive: {
+    color: '#EC4899',
+    fontWeight: '800',
+  },
+
+ formCard: {
+  marginHorizontal: 18,
+  padding: 18,
+  borderWidth: 1,
+  borderColor: '#F0F0F0',
+  borderRadius: 14,
+  backgroundColor: '#FFFFFF',
+},
+  inputGroup: {
+    marginBottom: 17,
+  },
+
+  inputLabel: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#333333',
+    marginBottom: 8,
+  },
+
+  input: {
+    height: 49,
+    borderWidth: 1,
+    borderColor: '#E8E8E8',
+    borderRadius: 9,
+    paddingHorizontal: 13,
+    fontSize: 13,
+    color: '#222222',
+    backgroundColor: '#FFFFFF',
+  },
+
+  multilineInput: {
+    height: 85,
+    textAlignVertical: 'top',
+    paddingTop: 12,
+  },
+
+  mediaInfo: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 20,
+    gap: 12,
+  },
+
+  mediaInfoTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#222222',
+  },
+
+  mediaInfoDescription: {
+    fontSize: 11,
+    color: '#888888',
+    lineHeight: 17,
+    marginTop: 4,
+  },
+
+  mediaWarning: {
+    fontSize: 11,
+    color: '#888888',
+    lineHeight: 18,
+    marginTop: 2,
+  },
+
+  documentCard: {
+    marginHorizontal: 18,
+    padding: 16,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+    borderRadius: 12,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 13,
+  },
+
+  documentTitle: {
+    fontSize: 13,
+    fontWeight: '700',
+    color: '#222222',
+  },
+
+  documentDescription: {
+    fontSize: 11,
+    color: '#888888',
+    lineHeight: 17,
+    marginTop: 4,
+  },
+
+  subscriptionCard: {
+    marginHorizontal: 18,
+    padding: 17,
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+    borderRadius: 13,
+  },
+
+  subscriptionRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 15,
+  },
+
+  subscriptionLabel: {
+    fontSize: 12,
+    color: '#777777',
+  },
+
+  subscriptionValue: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: '#222222',
+  },
+
+  subscriptionDivider: {
+    height: 1,
+    backgroundColor: '#EEEEEE',
+    marginBottom: 15,
+  },
+
+  totalLabel: {
+    fontSize: 14,
+    fontWeight: '800',
+    color: '#222222',
+  },
+
+  totalPrice: {
+    fontSize: 19,
+    fontWeight: '800',
+    color: '#EC4899',
+  },
+
+  noticeCard: {
+    marginHorizontal: 18,
+    marginTop: 22,
+    padding: 15,
+    backgroundColor: '#FFF7FB',
+    borderRadius: 12,
+    borderWidth: 1,
+    borderColor: '#F8D6E8',
+    flexDirection: 'row',
+    alignItems: 'flex-start',
+    gap: 11,
+  },
+
+  noticeTitle: {
+    fontSize: 13,
+    fontWeight: '800',
+    color: '#222222',
+  },
+
+  noticeDescription: {
+    fontSize: 11,
+    color: '#777777',
+    lineHeight: 18,
+    marginTop: 5,
+  },
+
+  submitButton: {
+    height: 54,
+    marginHorizontal: 18,
+    marginTop: 25,
+    backgroundColor: '#EC4899',
+    borderRadius: 11,
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 10,
+  },
+  submitButtonText: {
+  fontSize: 14,
+  fontWeight: '800',
+  color: '#FFFFFF',
+},
+
+  footerText: {
+    textAlign: 'center',
+    fontSize: 10,
+    color: '#AAAAAA',
+    marginTop: 19,
+  },
+
+  selectedDocumentsContainer: {
+    marginTop: 12,
+    marginBottom: 12,
+    gap: 8,
+  },
+
+  selectedDocumentRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#F8F8F8',
+    borderWidth: 1,
+    borderColor: '#EEEEEE',
+    borderRadius: 10,
+    paddingHorizontal: 13,
+    paddingVertical: 12,
+    gap: 10,
+  },
+
+  selectedDocumentName: {
+    flex: 1,
+    color: '#222222',
+    fontSize: 13,
+    fontWeight: '500',
+  },
+});

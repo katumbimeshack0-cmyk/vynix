@@ -1,0 +1,951 @@
+import React, { useState } from 'react';
+import {
+  View,
+  Text,
+  Image,
+  ScrollView,
+  TouchableOpacity,
+  StyleSheet,
+  StatusBar,
+  Modal,
+  Pressable,
+  TextInput,
+  Share,
+  Alert,
+  KeyboardAvoidingView,
+  Platform,
+  useWindowDimensions,
+} from 'react-native';
+
+import { useRouter, useLocalSearchParams } from 'expo-router';
+import { Ionicons, MaterialIcons } from '@expo/vector-icons';
+import { VideoView, useVideoPlayer } from 'expo-video';
+
+const COLORS = {
+  black: '#000000',
+  white: '#FFFFFF',
+  grey: '#8E8E8E',
+  pink: '#EC4899',
+  purple: '#7C3AED',
+  search: '#303030',
+  card: '#1C1C1F',
+};
+
+export default function HomeScreen() {
+  const router = useRouter();
+  const params = useLocalSearchParams();
+  const { height } = useWindowDimensions();
+
+  const mediaUri =
+    typeof params.uri === 'string' ? params.uri : '';
+
+  const mediaType =
+    typeof params.type === 'string' ? params.type : '';
+
+  const mediaCaption =
+    typeof params.caption === 'string' ? params.caption : '';
+
+  const [activeTab, setActiveTab] = useState('For You');
+  const [liked, setLiked] = useState(false);
+  const [favorited, setFavorited] = useState(false);
+  const [following, setFollowing] = useState(false);
+
+  const [likeCount, setLikeCount] = useState(0);
+  const [commentVisible, setCommentVisible] = useState(false);
+  const [shareVisible, setShareVisible] = useState(false);
+  const [comment, setComment] = useState('');
+  const [comments, setComments] = useState<string[]>([]);
+  const [muted, setMuted] = useState(false);
+
+  const player = useVideoPlayer(
+    mediaUri && mediaType === 'video'
+      ? { uri: mediaUri }
+      : null,
+    (player) => {
+      player.loop = true;
+      player.play();
+    }
+  );
+
+  const toggleLike = () => {
+    setLiked(!liked);
+    setLikeCount((count) =>
+      liked ? Math.max(0, count - 1) : count + 1
+    );
+  };
+
+  const submitComment = () => {
+    if (!comment.trim()) return;
+
+    setComments((previous) => [...previous, comment.trim()]);
+    setComment('');
+  };
+
+  const shareVideo = async () => {
+    setShareVisible(false);
+
+    try {
+      await Share.share({
+        message: 'Check out this video on VYNIX!',
+      });
+    } catch {
+      Alert.alert('Sharing unavailable');
+    }
+  };
+
+  return (
+    <View style={styles.container}>
+      <StatusBar
+        barStyle="light-content"
+        backgroundColor="transparent"
+        translucent
+      />
+
+      {/* FULL SCREEN VIDEO FEED */}
+
+      <ScrollView
+        pagingEnabled
+        showsVerticalScrollIndicator={false}
+        style={styles.feed}
+        contentContainerStyle={{ flexGrow: 1 }}
+      >
+        <View style={[styles.videoPage, { height }]}>
+
+          {/* VIDEO OR IMAGE */}
+
+          {mediaUri && mediaType === 'video' ? (
+            <VideoView
+              player={player}
+              style={StyleSheet.absoluteFill}
+              contentFit="cover"
+              nativeControls={false}
+            />
+          ) : mediaUri && mediaType === 'image' ? (
+            <Image
+              source={{ uri: mediaUri }}
+              style={StyleSheet.absoluteFill}
+              resizeMode="cover"
+            />
+          ) : (
+            <View style={styles.emptyFeed}>
+              <Text style={styles.brandText}>
+                VYNIX
+              </Text>
+
+              <View style={styles.brandLine} />
+
+              <Text style={styles.emptyTitle}>
+                Your world starts here.
+              </Text>
+
+              <Text style={styles.emptySubtitle}>
+                Discover. Create. Connect.
+              </Text>
+
+              <TouchableOpacity
+                style={styles.startButton}
+                onPress={() => router.push('/create')}
+              >
+                <Ionicons
+                  name="add"
+                  size={22}
+                  color={COLORS.white}
+                />
+
+                <Text style={styles.startButtonText}>
+                  Create your first video
+                </Text>
+              </TouchableOpacity>
+            </View>
+          )}
+
+          {/* TOP NAVIGATION */}
+
+          <View style={styles.topNavigation}>
+            <View style={styles.tabs}>
+              {['For You', 'Following', 'Trending'].map(
+                (tab) => (
+                  <TouchableOpacity
+                    key={tab}
+                    onPress={() => setActiveTab(tab)}
+                    style={styles.tabButton}
+                  >
+                    <Text
+                      style={[
+                        styles.tabText,
+                        activeTab === tab &&
+                          styles.activeTabText,
+                      ]}
+                    >
+                      {tab}
+                    </Text>
+
+                    {activeTab === tab && (
+                      <View style={styles.activeIndicator} />
+                    )}
+                  </TouchableOpacity>
+                )
+              )}
+            </View>
+
+            <TouchableOpacity
+              style={styles.searchButton}
+              onPress={() => router.push('/discover')}
+            >
+              <Ionicons
+                name="search"
+                size={26}
+                color={COLORS.white}
+              />
+            </TouchableOpacity>
+          </View>
+
+          {/* RIGHT ACTION COLUMN */}
+
+          <View style={styles.actionColumn}>
+
+            {/* CREATOR PROFILE */}
+
+            <View style={styles.creatorAction}>
+              <TouchableOpacity
+                style={styles.avatar}
+                onPress={() => router.push('/profile')}
+              >
+                <Text style={styles.avatarText}>V</Text>
+              </TouchableOpacity>
+
+              <TouchableOpacity
+                style={styles.followButton}
+                onPress={() => setFollowing(!following)}
+              >
+                <Ionicons
+                  name={following ? 'checkmark' : 'add'}
+                  size={17}
+                  color={COLORS.white}
+                />
+              </TouchableOpacity>
+            </View>
+
+            {/* LIKE */}
+
+            <View style={styles.actionItem}>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={toggleLike}
+              >
+                <Ionicons
+                  name={liked ? 'heart' : 'heart-outline'}
+                  size={36}
+                  color={
+                    liked ? COLORS.pink : COLORS.white
+                  }
+                />
+              </TouchableOpacity>
+
+              <Text style={styles.actionLabel}>
+                {likeCount}
+              </Text>
+            </View>
+
+            {/* COMMENT */}
+
+            <View style={styles.actionItem}>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={() => setCommentVisible(true)}
+              >
+                <Ionicons
+                  name="chatbubble-ellipses-outline"
+                  size={36}
+                  color={COLORS.white}
+                />
+              </TouchableOpacity>
+
+              <Text style={styles.actionLabel}>
+                {comments.length}
+              </Text>
+            </View>
+
+            {/* FAVOURITE */}
+
+            <View style={styles.actionItem}>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={() => setFavorited(!favorited)}
+              >
+                <Ionicons
+                  name={
+                    favorited
+                      ? 'bookmark'
+                      : 'bookmark-outline'
+                  }
+                  size={36}
+                  color={
+                    favorited
+                      ? COLORS.pink
+                      : COLORS.white
+                  }
+                />
+              </TouchableOpacity>
+
+              <Text style={styles.actionLabel}>
+                Favourite
+              </Text>
+            </View>
+
+            {/* SHARE */}
+
+            <View style={styles.actionItem}>
+              <TouchableOpacity
+                style={styles.actionButton}
+                onPress={() => setShareVisible(true)}
+              >
+                <Ionicons
+                  name="arrow-redo-outline"
+                  size={36}
+                  color={COLORS.white}
+                />
+              </TouchableOpacity>
+
+              <Text style={styles.actionLabel}>
+                Share
+              </Text>
+            </View>
+
+            {/* SOUND */}
+
+            <TouchableOpacity
+              style={styles.soundButton}
+              onPress={() => {
+                setMuted(!muted);
+                player.muted = !muted;
+              }}
+            >
+              <Ionicons
+                name={muted ? 'volume-mute' : 'volume-high'}
+                size={25}
+                color={COLORS.white}
+              />
+            </TouchableOpacity>
+
+          </View>
+
+          {/* CREATOR INFORMATION */}
+
+          <View style={styles.videoInfo}>
+            <Text style={styles.creatorName}>
+              @vynix_creator
+            </Text>
+
+            <Text
+              style={styles.caption}
+              numberOfLines={3}
+            >
+              {mediaCaption ||
+                'Welcome to VYNIX! Discover amazing creators and explore your world.'}
+            </Text>
+
+            <View style={styles.musicRow}>
+              <Ionicons
+                name="musical-note"
+                size={15}
+                color={COLORS.white}
+              />
+
+              <Text style={styles.musicText}>
+                Original sound - VYNIX Creator
+              </Text>
+            </View>
+          </View>
+
+        </View>
+      </ScrollView>
+
+           {/* BOTTOM NAVIGATION */}
+
+      <View style={styles.bottomNav}>
+
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={() => router.push('/')}
+        >
+          <Ionicons
+            name="home"
+            size={25}
+            color={COLORS.white}
+          />
+          <Text style={styles.activeNavText}>Home</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={() => router.push('/discover')}
+        >
+          <Ionicons
+            name="compass-outline"
+            size={25}
+            color={COLORS.grey}
+          />
+          <Text style={styles.navText}>Explore</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={() => router.push('/create')}
+        >
+          <View style={styles.createButton}>
+            <MaterialIcons
+              name="add"
+              size={30}
+              color={COLORS.white}
+            />
+          </View>
+          <Text style={styles.navText}>Create</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={() => router.push('/notifications')}
+        >
+          <Ionicons
+            name="notifications-outline"
+            size={25}
+            color={COLORS.grey}
+          />
+          <Text style={styles.navText}>Alerts</Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          style={styles.navButton}
+          onPress={() => router.push('/profile')}
+        >
+          <Ionicons
+            name="person-outline"
+            size={25}
+            color={COLORS.grey}
+          />
+          <Text style={styles.navText}>Profile</Text>
+        </TouchableOpacity>
+
+      </View>
+
+      {/* COMMENTS MODAL */}
+
+      <Modal
+        visible={commentVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setCommentVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setCommentVisible(false)}
+          />
+
+          <KeyboardAvoidingView
+            behavior={
+              Platform.OS === 'ios' ? 'padding' : undefined
+            }
+          >
+            <View style={styles.commentSheet}>
+              <View style={styles.modalHandle} />
+
+              <Text style={styles.modalTitle}>
+                Comments
+              </Text>
+
+              <ScrollView style={styles.commentList}>
+                {comments.length === 0 ? (
+                  <Text style={styles.emptyComments}>
+                    Be the first to comment.
+                  </Text>
+                ) : (
+                  comments.map((item, index) => (
+                    <Text
+                      key={index}
+                      style={styles.commentText}
+                    >
+                      {item}
+                    </Text>
+                  ))
+                )}
+              </ScrollView>
+
+              <View style={styles.commentInputRow}>
+                <TextInput
+                  value={comment}
+                  onChangeText={setComment}
+                  placeholder="Add a comment..."
+                  placeholderTextColor={COLORS.grey}
+                  style={styles.commentInput}
+                />
+
+                <TouchableOpacity onPress={submitComment}>
+                  <Ionicons
+                    name="send"
+                    size={25}
+                    color={COLORS.pink}
+                  />
+                </TouchableOpacity>
+              </View>
+            </View>
+          </KeyboardAvoidingView>
+        </View>
+      </Modal>
+
+      {/* SHARE MENU */}
+
+      <Modal
+        visible={shareVisible}
+        transparent
+        animationType="slide"
+        onRequestClose={() => setShareVisible(false)}
+      >
+        <View style={styles.modalOverlay}>
+          <Pressable
+            style={StyleSheet.absoluteFill}
+            onPress={() => setShareVisible(false)}
+          />
+
+          <View style={styles.shareSheet}>
+            <View style={styles.modalHandle} />
+
+            <Text style={styles.modalTitle}>
+              Share video
+            </Text>
+
+            <TouchableOpacity
+              style={styles.shareOption}
+              onPress={() => {
+                setShareVisible(false);
+                Alert.alert(
+                  'Repost',
+                  'Reposting will be connected to your account.'
+                );
+              }}
+            >
+              <Ionicons name="repeat" size={23} color={COLORS.white} />
+              <Text style={styles.shareText}>Repost</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shareOption}
+              onPress={shareVideo}
+            >
+              <Ionicons name="logo-whatsapp" size={23} color={COLORS.white} />
+              <Text style={styles.shareText}>Share</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shareOption}
+              onPress={() => {
+                setShareVisible(false);
+                Alert.alert(
+                  'Download',
+                  'Video downloading will be connected next.'
+                );
+              }}
+            >
+              <Ionicons name="download-outline" size={23} color={COLORS.white} />
+              <Text style={styles.shareText}>Download</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              style={styles.shareOption}
+              onPress={() => {
+                setShareVisible(false);
+                router.push('/create');
+              }}
+            >
+              <Ionicons name="create-outline" size={23} color={COLORS.white} />
+              <Text style={styles.shareText}>Re-edit</Text>
+            </TouchableOpacity>
+
+            <TouchableOpacity
+              onPress={() => setShareVisible(false)}
+            >
+              <Text style={styles.closeText}>Cancel</Text>
+            </TouchableOpacity>
+
+          </View>
+        </View>
+      </Modal>
+
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+
+  container: {
+    flex: 1,
+    backgroundColor: COLORS.black,
+  },
+
+  feed: {
+    flex: 1,
+  },
+
+  videoPage: {
+    width: '100%',
+    backgroundColor: COLORS.black,
+    overflow: 'hidden',
+  },
+
+  emptyFeed: {
+    flex: 1,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: COLORS.black,
+  },
+
+  brandText: {
+    fontSize: 44,
+    fontWeight: '900',
+    color: COLORS.white,
+    letterSpacing: 8,
+  },
+
+  brandLine: {
+    width: 65,
+    height: 3,
+    backgroundColor: COLORS.pink,
+    marginTop: 12,
+    borderRadius: 5,
+  },
+
+  emptyTitle: {
+    color: COLORS.white,
+    fontSize: 19,
+    fontWeight: '700',
+    marginTop: 25,
+  },
+
+  emptySubtitle: {
+    color: COLORS.grey,
+    fontSize: 14,
+    marginTop: 9,
+  },
+
+  startButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: COLORS.pink,
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    borderRadius: 25,
+    marginTop: 28,
+  },
+
+  startButtonText: {
+    color: COLORS.white,
+    fontSize: 14,
+    fontWeight: '700',
+    marginLeft: 5,
+  },
+
+  topNavigation: {
+    position: 'absolute',
+    top: (StatusBar.currentHeight || 0) + 8,
+    left: 0,
+    right: 0,
+    height: 48,
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingHorizontal: 12,
+    zIndex: 5,
+  },
+
+  tabs: {
+    flex: 1,
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+  },
+
+  tabButton: {
+    height: 42,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  tabText: {
+    color: COLORS.grey,
+    fontSize: 15,
+    fontWeight: '600',
+  },
+
+  activeTabText: {
+    color: COLORS.white,
+    fontWeight: '800',
+  },
+
+  activeIndicator: {
+    position: 'absolute',
+    bottom: 0,
+    width: 22,
+    height: 2,
+    backgroundColor: COLORS.white,
+    borderRadius: 5,
+  },
+
+  searchButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+    marginLeft: 5,
+  },
+
+  actionColumn: {
+    position: 'absolute',
+    right: 12,
+    bottom: 120,
+    alignItems: 'center',
+    zIndex: 4,
+  },
+
+  creatorAction: {
+    width: 40,
+    height: 52,
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+
+  avatar: {
+    width: 48,
+    height: 48,
+    borderRadius: 24,
+    backgroundColor: COLORS.purple,
+    borderWidth: 2,
+    borderColor: COLORS.white,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  avatarText: {
+    color: COLORS.white,
+    fontSize: 21,
+    fontWeight: '900',
+  },
+
+  followButton: {
+    position: 'absolute',
+    bottom: -5,
+    width: 20,
+    height: 20,
+    borderRadius: 10,
+    backgroundColor: COLORS.pink,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  actionItem: {
+    alignItems: 'center',
+    marginBottom: 24,
+  },
+
+  actionButton: {
+    width: 40,
+    height: 40,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  actionLabel: {
+    color: COLORS.white,
+    fontSize: 11,
+    fontWeight: '600',
+    marginTop: 3,
+    textShadowColor: COLORS.black,
+    textShadowRadius: 3,
+  },
+
+  soundButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
+    backgroundColor: 'rgba(0,0,0,0.35)',
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  videoInfo: {
+    position: 'absolute',
+    bottom: 95,
+    left: 15,
+    width: '68%',
+    zIndex: 3,
+  },
+
+  creatorName: {
+    color: COLORS.white,
+    fontSize: 15,
+    fontWeight: '800',
+    marginBottom: 8,
+  },
+
+  caption: {
+    color: COLORS.white,
+    fontSize: 14,
+    lineHeight: 20,
+  },
+
+  musicRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginTop: 10,
+  },
+
+  musicText: {
+    color: COLORS.white,
+    fontSize: 12,
+    marginLeft: 7,
+  },
+
+  bottomNav: {
+    position: 'absolute',
+    bottom: 0,
+    left: 0,
+    right: 0,
+    height: Platform.OS === 'android' ? 64 : 80,
+    backgroundColor: COLORS.black,
+    borderTopWidth: 0.5,
+    borderTopColor: '#292929',
+    flexDirection: 'row',
+    justifyContent: 'space-around',
+    alignItems: 'center',
+    paddingBottom: Platform.OS === 'android' ? 4 : 15,
+    zIndex: 10,
+  },
+
+  navButton: {
+    flex: 1,
+    height: 56,
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  activeNavText: {
+    color: COLORS.white,
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 3,
+  },
+
+  navText: {
+    color: COLORS.grey,
+    fontSize: 10,
+    marginTop: 3,
+  },
+
+  createButton: {
+    width: 42,
+    height: 30,
+    borderRadius: 9,
+    backgroundColor: COLORS.pink,
+    justifyContent: 'center',
+    alignItems: 'center',
+  },
+
+  modalOverlay: {
+    flex: 1,
+    backgroundColor: 'rgba(0,0,0,0.65)',
+    justifyContent: 'flex-end',
+  },
+
+  commentSheet: {
+    height: '65%',
+    backgroundColor: COLORS.card,
+    borderTopLeftRadius: 20,
+    borderTopRightRadius: 20,
+    padding: 20,
+  },
+
+  shareSheet: {
+    backgroundColor: COLORS.card,
+    borderTopLeftRadius: 22,
+    borderTopRightRadius: 22,
+    padding: 24,
+    paddingBottom: 35,
+  },
+
+  modalHandle: {
+    width: 38,
+    height: 4,
+    borderRadius: 5,
+    backgroundColor: COLORS.grey,
+    alignSelf: 'center',
+    marginBottom: 20,
+  },
+
+  modalTitle: {
+    color: COLORS.white,
+    fontSize: 19,
+    fontWeight: '800',
+    textAlign: 'center',
+    marginBottom: 20,
+  },
+
+  commentList: {
+    flex: 1,
+  },
+
+  emptyComments: {
+    color: COLORS.grey,
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 35,
+  },
+
+  commentText: {
+    color: COLORS.white,
+    fontSize: 14,
+    paddingVertical: 12,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#333333',
+  },
+
+  commentInputRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    borderTopWidth: 0.5,
+    borderTopColor: '#444444',
+    paddingTop: 12,
+  },
+
+  commentInput: {
+    flex: 1,
+    color: COLORS.white,
+    fontSize: 14,
+    backgroundColor: '#303030',
+    borderRadius: 22,
+    paddingHorizontal: 16,
+    height: 43,
+    marginRight: 12,
+  },
+
+  shareOption: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    paddingVertical: 16,
+    borderBottomWidth: 0.5,
+    borderBottomColor: '#383838',
+  },
+
+  shareText: {
+    color: COLORS.white,
+    fontSize: 15,
+    marginLeft: 15,
+  },
+
+  closeText: {
+    color: COLORS.pink,
+    fontSize: 15,
+    fontWeight: '700',
+    textAlign: 'center',
+    marginTop: 22,
+  },
+
+});

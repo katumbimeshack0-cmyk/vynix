@@ -1,0 +1,799 @@
+import React, { useEffect, useRef, useState } from 'react';
+
+import {
+  View,
+  Text,
+  TouchableOpacity,
+  StyleSheet,
+  StatusBar,
+  Alert,
+  ActivityIndicator,
+} from 'react-native';
+
+import { Ionicons } from '@expo/vector-icons';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import { CameraView, useCameraPermissions, useMicrophonePermissions } from 'expo-camera';
+import * as ImagePicker from 'expo-image-picker';
+import { useRouter } from 'expo-router';
+
+export default function CreateScreen() {
+  const router = useRouter();
+const insets = useSafeAreaInsets();
+  const cameraRef = useRef<CameraView>(null);
+
+  const [cameraPermission, requestCameraPermission] =
+    useCameraPermissions();
+
+  const [microphonePermission, requestMicrophonePermission] =
+    useMicrophonePermissions();
+
+  const [facing, setFacing] = useState<'back' | 'front'>('back');
+  const [flash, setFlash] = useState<'off' | 'on'>('off');
+  const [zoom, setZoom] = useState(0);
+
+  const [cameraReady, setCameraReady] = useState(false);
+  const [recording, setRecording] = useState(false);
+  const [recordingTime, setRecordingTime] = useState(0);
+
+  const [cameraError, setCameraError] = useState('');
+
+  const recordingRef = useRef(false);
+
+  // RECORDING TIMER
+  useEffect(() => {
+    if (!recording) return;
+
+    const interval = setInterval(() => {
+      setRecordingTime(previous => previous + 1);
+    }, 1000);
+
+    return () => clearInterval(interval);
+  }, [recording]);
+
+  // FORMAT TIMER
+  const formatTime = (seconds: number) => {
+    const minutes = Math.floor(seconds / 60);
+    const remaining = seconds % 60;
+
+    return `${minutes}:${remaining.toString().padStart(2, '0')}`;
+  };
+
+  // CAMERA PERMISSIONS
+  const enableCamera = async () => {
+    const camera = await requestCameraPermission();
+
+    if (!camera.granted) {
+      Alert.alert(
+        'Camera permission',
+        'VYNIX needs camera access to record videos.'
+      );
+      return;
+    }
+
+    const microphone = await requestMicrophonePermission();
+
+    if (!microphone.granted) {
+      Alert.alert(
+        'Microphone permission',
+        'Allow microphone access to record videos with sound.'
+      );
+    }
+  };
+
+  // SWITCH CAMERA
+  const switchCamera = () => {
+    if (recordingRef.current) return;
+
+    setFacing(previous =>
+      previous === 'back' ? 'front' : 'back'
+    );
+  };
+
+  // FLASH
+  const toggleFlash = () => {
+    setFlash(previous =>
+      previous === 'off' ? 'on' : 'off'
+    );
+  };
+
+  // ZOOM
+  const changeZoom = (value: number) => {
+    setZoom(value);
+  };
+
+  // START RECORDING
+  const startRecording = async () => {
+    if (!cameraRef.current || !cameraReady) return;
+
+    if (!microphonePermission?.granted) {
+      Alert.alert(
+        'Microphone permission',
+        'Please enable microphone access before recording.'
+      );
+      return;
+    }
+
+    try {
+      recordingRef.current = true;
+      setRecording(true);
+      setRecordingTime(0);
+
+      const result = await cameraRef.current.recordAsync({
+        maxDuration: 60,
+      });
+
+      recordingRef.current = false;
+      setRecording(false);
+
+      if (result?.uri) {
+        router.push({
+          pathname: '/preview',
+          params: {
+            uri: result.uri,
+            type: 'video',
+          },
+        });
+      }
+    } catch (error) {
+      recordingRef.current = false;
+      setRecording(false);
+
+      Alert.alert(
+        'Recording failed',
+        'Please try recording your video again.'
+      );
+    }
+  };
+
+  // STOP RECORDING
+  const stopRecording = () => {
+    if (!recordingRef.current) return;
+
+    cameraRef.current?.stopRecording();
+  };
+
+  // GALLERY VIDEO
+  const pickVideo = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          'Gallery permission',
+          'Please allow VYNIX to access your videos.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['videos'],
+        allowsEditing: false,
+        quality: 1,
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        router.push({
+          pathname: '/preview',
+          params: {
+            uri: result.assets[0].uri,
+            type: 'video',
+          },
+        });
+      }
+    } catch {
+      Alert.alert('Gallery error', 'Unable to open your gallery.');
+    }
+  };
+
+  // GALLERY PHOTO
+  const pickPhoto = async () => {
+    try {
+      const permission =
+        await ImagePicker.requestMediaLibraryPermissionsAsync();
+
+      if (!permission.granted) {
+        Alert.alert(
+          'Gallery permission',
+          'Please allow VYNIX to access your photos.'
+        );
+        return;
+      }
+
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ['images'],
+        allowsEditing: false,
+        quality: 1,
+      });
+
+      if (!result.canceled && result.assets?.[0]) {
+        router.push({
+          pathname: '/preview',
+          params: {
+            uri: result.assets[0].uri,
+            type: 'image',
+          },
+        });
+      }
+    } catch {
+      Alert.alert('Gallery error', 'Unable to open your photos.');
+    }
+  };
+
+  // PERMISSION LOADING
+  if (!cameraPermission || !microphonePermission) {
+    return (
+      <View style={styles.permissionScreen}>
+        <ActivityIndicator size="large" color="#EC4899" />
+        <Text style={styles.permissionText}>
+          Preparing VYNIX Studio...
+        </Text>
+      </View>
+    );
+  }
+
+  // PERMISSION SCREEN
+  if (!cameraPermission.granted || !microphonePermission.granted) {
+    return (
+      <View style={styles.permissionScreen}>
+        <StatusBar barStyle="light-content" />
+
+        <Ionicons
+          name="camera-outline"
+          size={70}
+          color="#EC4899"
+        />
+
+        <Text style={styles.permissionTitle}>
+          Create with VYNIX
+        </Text>
+
+        <Text style={styles.permissionText}>
+          Allow camera and microphone access to record
+          your videos.
+        </Text>
+
+        <TouchableOpacity
+          style={styles.permissionButton}
+          onPress={enableCamera}
+        >
+          <Text style={styles.permissionButtonText}>
+            Enable Camera
+          </Text>
+        </TouchableOpacity>
+
+        <TouchableOpacity
+          onPress={() => router.back()}
+          style={{ marginTop: 24 }}
+        >
+          <Text style={styles.cancelText}>Go Back</Text>
+        </TouchableOpacity>
+      </View>
+    );
+  }
+
+  return (
+    <View style={styles.container}>
+      <StatusBar barStyle="light-content" />
+      {/* LIVE CAMERA */}
+      <CameraView
+        ref={cameraRef}
+        style={StyleSheet.absoluteFill}
+        facing={facing}
+        flash={flash}
+        zoom={zoom}
+        mode="video"
+        onCameraReady={() => setCameraReady(true)}
+        onMountError={(event) => {
+          setCameraError(event.message);
+        }}
+      />
+
+      {/* CAMERA ERROR */}
+      {!!cameraError && (
+        <View style={styles.errorOverlay}>
+          <Text style={styles.errorText}>
+            Camera unavailable: {cameraError}
+          </Text>
+        </View>
+      )}
+
+      {/* VIDEO PROGRESS BAR */}
+<View style={styles.progressContainer}>
+  <View
+    style={[
+      styles.progressFill,
+      {
+        width: `${Math.min((recordingTime / 60) * 100, 100)}%`,
+      },
+    ]}
+  />
+</View>
+
+{/* TOP CONTROLS */}
+<View style={styles.topBar}>
+  <TouchableOpacity
+    style={styles.topButton}
+    onPress={() => router.back()}
+  >
+    <Ionicons name="arrow-back" size={25} color="#FFFFFF" />
+  </TouchableOpacity>
+
+  <TouchableOpacity
+    style={styles.soundButton}
+    onPress={() =>
+      Alert.alert(
+        'Add Sound',
+        'The VYNIX sound library will be available here.'
+      )
+    }
+  >
+    <Ionicons name="musical-notes" size={19} color="#FFFFFF" />
+    <Text style={styles.soundText}>Add sound</Text>
+  </TouchableOpacity>
+
+  <View style={styles.timerDisplay}>
+    {recording && (
+      <>
+        <View style={styles.recordingDot} />
+        <Text style={styles.recordingText}>
+          {formatTime(recordingTime)}
+        </Text>
+      </>
+    )}
+  </View>
+</View>
+
+      
+
+    
+       {/* RIGHT CAMERA TOOLBAR */}
+<View style={styles.rightToolbar}>
+
+  <TouchableOpacity
+    style={styles.toolButton}
+    onPress={switchCamera}
+    disabled={recording}
+  >
+    <Ionicons name="camera-reverse-outline" size={27} color="#FFFFFF" />
+    <Text style={styles.toolLabel}>Flip</Text>
+  </TouchableOpacity>
+
+  <TouchableOpacity
+    style={styles.toolButton}
+    onPress={() =>
+      Alert.alert('Timer', 'Recording timer controls are coming next.')
+    }
+  >
+    <Ionicons name="timer-outline" size={27} color="#FFFFFF" />
+    <Text style={styles.toolLabel}>Timer</Text>
+  </TouchableOpacity>
+
+  <TouchableOpacity
+    style={styles.toolButton}
+    onPress={toggleFlash}
+  >
+    <Ionicons
+      name={flash === 'on' ? 'flash' : 'flash-off'}
+      size={27}
+      color={flash === 'on' ? '#EC4899' : '#FFFFFF'}
+    />
+    <Text style={styles.toolLabel}>Flash</Text>
+  </TouchableOpacity>
+
+  <TouchableOpacity
+  style={styles.toolButton}
+  onPress={() =>
+    Alert.alert(
+      'Microphone',
+      'Microphone controls are coming next.'
+    )
+  }
+>
+  <Ionicons name="mic-outline" size={27} color="#FFFFFF" />
+  <Text style={styles.toolLabel}>Mic</Text>
+</TouchableOpacity>
+
+</View>
+
+     {/* VYNIX CREATE CONTROLS */}
+<View
+  style={[
+    styles.createControls,
+    { bottom: 24 + insets.bottom },
+  ]}
+>
+
+  {/* MAIN ACTIONS */}
+  <View style={styles.mainActions}>
+
+    {/* FILTERS */}
+    <TouchableOpacity
+      style={styles.sideAction}
+      onPress={() =>
+        Alert.alert('VYNIX Filters', 'Creative filters are coming soon.')
+      }
+      disabled={recording}
+    >
+      <Ionicons name="color-filter-outline" size={27} color="#FFFFFF" />
+      <Text style={styles.actionLabel}>Filters</Text>
+    </TouchableOpacity>
+
+    {/* CREATE / RECORD */}
+    <TouchableOpacity
+      style={styles.createAction}
+      onPress={recording ? stopRecording : startRecording}
+      disabled={!cameraReady}
+      activeOpacity={0.8}
+    >
+      <View style={[
+        styles.createButton,
+        recording && styles.recordingCreateButton,
+        !cameraReady && styles.disabledRecord,
+      ]}>
+        <Ionicons
+          name={recording ? 'stop' : 'add'}
+          size={34}
+          color="#FFFFFF"
+        />
+      </View>
+      <Text style={styles.createLabel}>
+        {recording ? 'Stop' : 'Create'}
+      </Text>
+    </TouchableOpacity>
+
+    {/* TAG PRODUCT */}
+    <TouchableOpacity
+      style={styles.sideAction}
+      onPress={() =>
+        Alert.alert('Tag Product', 'Product tagging is coming soon.')
+      }
+      disabled={recording}
+    >
+      <Ionicons name="pricetag-outline" size={27} color="#FFFFFF" />
+      <Text style={styles.actionLabel}>Tag Product</Text>
+    </TouchableOpacity>
+
+  </View>
+
+  {/* PHOTO AND VIDEO PICKERS */}
+  <View style={styles.mediaPickerRow}>
+
+    <TouchableOpacity
+      style={styles.mediaPickerButton}
+      onPress={pickPhoto}
+      disabled={recording}
+    >
+      <Ionicons name="image-outline" size={22} color="#FFFFFF" />
+      <Text style={styles.mediaPickerLabel}>Photo</Text>
+    </TouchableOpacity>
+
+    <TouchableOpacity
+      style={styles.mediaPickerButton}
+      onPress={pickVideo}
+      disabled={recording}
+    >
+      <Ionicons name="videocam-outline" size={22} color="#FFFFFF" />
+      <Text style={styles.mediaPickerLabel}>Video</Text>
+    </TouchableOpacity>
+
+  </View>
+
+</View>
+
+    
+
+      {/* CAMERA READY */}
+      {!cameraReady && (
+        <View style={styles.loadingOverlay}>
+          <ActivityIndicator size="large" color="#EC4899" />
+          <Text style={styles.loadingText}>
+            Starting camera...
+          </Text>
+        </View>
+      )}
+
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  container: {
+    flex: 1,
+    backgroundColor: '#000000',
+  },
+
+   createControls: {
+  position: 'absolute',
+  bottom: 24,
+  left: 15,
+  right: 15,
+  zIndex: 6,
+},
+
+  mainActions: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    paddingHorizontal: 8,
+  },
+
+  sideAction: {
+    width: 85,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 7,
+  },
+
+  actionLabel: {
+    color: '#FFFFFF',
+    fontSize: 11,
+    fontWeight: '700',
+  },
+
+  createAction: {
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  createButton: {
+    width: 68,
+    height: 68,
+    borderRadius: 36,
+    backgroundColor: '#EC4899',
+    borderWidth: 4,
+    borderColor: '#FFFFFF',
+    alignItems: 'center',
+    justifyContent: 'center',
+  },
+
+  recordingCreateButton: {
+    backgroundColor: '#FF3040',
+  },
+
+  createLabel: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '800',
+    marginTop: 6,
+  },
+
+ mediaPickerRow: {
+  flexDirection: 'row',
+  justifyContent: 'space-between',
+  alignItems: 'center',
+  marginTop: 18,
+  paddingHorizontal: 28,
+},
+
+  mediaPickerButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 8,
+    paddingVertical: 10,
+    paddingHorizontal: 16,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.45)',
+  },
+
+  mediaPickerLabel: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+    progressContainer: {
+    position: 'absolute',
+    top: 42,
+    left: 18,
+    right: 18,
+    height: 3,
+    backgroundColor: 'rgba(255,255,255,0.35)',
+    borderRadius: 5,
+    overflow: 'hidden',
+    zIndex: 10,
+  },
+
+  progressFill: {
+    height: '100%',
+    backgroundColor: '#EC4899',
+  },
+
+  soundButton: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 7,
+    paddingHorizontal: 14,
+    paddingVertical: 10,
+    borderRadius: 22,
+    backgroundColor: 'rgba(0,0,0,0.4)',
+  },
+
+  soundText: {
+    color: '#FFFFFF',
+    fontSize: 12,
+    fontWeight: '700',
+  },
+
+ timerDisplay: {
+  position: 'absolute',
+  right: 0,
+  width: 65,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'flex-end',
+},
+
+  permissionScreen: {
+    flex: 1,
+    backgroundColor: '#000000',
+    alignItems: 'center',
+    justifyContent: 'center',
+    padding: 30,
+  },
+
+  permissionTitle: {
+    color: '#FFFFFF',
+    fontSize: 26,
+    fontWeight: '800',
+    marginTop: 25,
+  },
+
+  permissionText: {
+    color: '#AAAAAA',
+    fontSize: 14,
+    textAlign: 'center',
+    marginTop: 15,
+    lineHeight: 22,
+  },
+
+  permissionButton: {
+    backgroundColor: '#EC4899',
+    paddingHorizontal: 38,
+    paddingVertical: 16,
+    borderRadius: 30,
+    marginTop: 30,
+  },
+
+  permissionButtonText: {
+    color: '#FFFFFF',
+    fontSize: 15,
+    fontWeight: '800',
+  },
+
+  cancelText: {
+    color: '#AAAAAA',
+    fontSize: 14,
+  },
+
+ topBar: {
+  position: 'absolute',
+  top: 48,
+  left: 15,
+  right: 15,
+  height: 45,
+  flexDirection: 'row',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 5,
+},
+ topButton: {
+  position: 'absolute',
+  left: 0,
+  width: 45,
+  height: 45,
+  borderRadius: 25,
+  backgroundColor: 'rgba(0,0,0,0.35)',
+  alignItems: 'center',
+  justifyContent: 'center',
+},
+  topCenter: {
+    alignItems: 'center',
+  },
+
+  brand: {
+    color: '#FFFFFF',
+    fontSize: 21,
+    fontWeight: '900',
+    letterSpacing: 3,
+  },
+
+  studio: {
+    color: '#EC4899',
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 2,
+    marginTop: 3,
+  },
+
+  recordingIndicator: {
+    position: 'absolute',
+    top: 110,
+    left: 20,
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(0,0,0,0.55)',
+    paddingHorizontal: 13,
+    paddingVertical: 8,
+    borderRadius: 20,
+    zIndex: 5,
+  },
+
+  recordingDot: {
+    width: 9,
+    height: 9,
+    borderRadius: 5,
+    backgroundColor: '#FF3040',
+    marginRight: 8,
+  },
+
+  recordingText: {
+    color: '#FFFFFF',
+    fontWeight: '800',
+    fontSize: 12,
+  },
+
+ rightToolbar: {
+  position: 'absolute',
+  right: 14,
+  top: '25%',
+  alignItems: 'center',
+  gap: 22,
+  zIndex: 5,
+},
+  toolButton: {
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 48,
+  },
+
+  toolLabel: {
+    color: '#FFFFFF',
+    fontSize: 10,
+    fontWeight: '700',
+    marginTop: 5,
+    textShadowColor: '#000000',
+    textShadowRadius: 5,
+  },
+
+ 
+  
+
+ 
+  
+
+ 
+
+  disabledRecord: {
+    opacity: 0.4,
+  },
+
+ loadingOverlay: {
+  ...StyleSheet.absoluteFill,
+  backgroundColor: 'rgba(0,0,0,0.45)',
+  alignItems: 'center',
+  justifyContent: 'center',
+  zIndex: 10,
+},
+  loadingText: {
+    color: '#FFFFFF',
+    marginTop: 12,
+    fontSize: 13,
+  },
+
+  errorOverlay: {
+    position: 'absolute',
+    top: '45%',
+    left: 25,
+    right: 25,
+    padding: 20,
+    backgroundColor: '#300000',
+    borderRadius: 12,
+    zIndex: 20,
+  },
+
+  errorText: {
+    color: '#FFFFFF',
+    textAlign: 'center',
+  },
+});
